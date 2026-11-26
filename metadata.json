@@ -1,0 +1,6 @@
+{
+  "name": "SVCE Bus Tracker",
+  "description": "Smart College Transportation & Multi-College Bus Management Platform. Every Bus. Every Route. Every Journey. Live.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

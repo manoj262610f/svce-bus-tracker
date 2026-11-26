@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "SVCE Bus Tracker",
+    "slug": "svce-bus-tracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "svcebustracker",
+    "userInterfaceStyle": "light",
+    "android": {
+      "package": "edu.svce.bustracker",
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "SVCE Bus Tracker uses background location while a driver has an active trip to share live bus coordinates with students."
+        }
+      ],
+      "expo-notifications"
+    ]
+  }
+}

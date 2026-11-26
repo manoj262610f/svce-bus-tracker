@@ -1,0 +1,634 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net — default deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Core Primitives & Identity Helpers
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedSignedIn() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCollegeId(id) {
+      return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-z0-9_\\-]+$');
+    }
+
+    function isBootstrappedSuperAdmin() {
+      return isVerifiedSignedIn()
+        && request.auth.token.email == 'manojreddy8022@gmail.com';
+    }
+
+    function userDocExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function callerDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrappedSuperAdmin()
+        || (isVerifiedSignedIn()
+            && userDocExists()
+            && callerDoc().role == 'super_admin'
+            && callerDoc().status == 'active');
+    }
+
+    function isCollegeAdmin(collegeId) {
+      return isVerifiedSignedIn()
+        && userDocExists()
+        && callerDoc().role == 'college_admin'
+        && callerDoc().status == 'active'
+        && callerDoc().collegeId == collegeId;
+    }
+
+    function isCollegeDriver(collegeId) {
+      return isVerifiedSignedIn()
+        && userDocExists()
+        && callerDoc().role == 'driver'
+        && callerDoc().status == 'active'
+        && callerDoc().collegeId == collegeId;
+    }
+
+    function isCollegeMember(collegeId) {
+      return isVerifiedSignedIn()
+        && userDocExists()
+        && callerDoc().status == 'active'
+        && callerDoc().collegeId == collegeId;
+    }
+
+    function collegeExists(collegeId) {
+      return isValidCollegeId(collegeId)
+        && exists(/databases/$(database)/documents/colleges/$(collegeId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap & Strict Schema)
+    // -------------------------------------------------------------------------
+    function isValidCollege(data) {
+      return data.keys().hasAll(['id', 'name', 'code', 'status', 'address', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'code', 'status', 'address', 'city', 'state', 'country', 'contactEmail', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidCollegeId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 20 && data.code.matches('^[A-Z0-9_\\-]+$')
+        && data.status in ['active', 'pending', 'suspended']
+        && data.address is string && data.address.size() >= 2 && data.address.size() <= 240
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('state' in data) || (data.state is string && data.state.size() <= 80))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 160))
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationPrefs(prefs) {
+      return prefs is map
+        && prefs.keys().hasOnly(['tripStarted', 'approachingStop', 'delayed', 'announcements', 'emergency'])
+        && (!('tripStarted' in prefs) || prefs.tripStarted is bool)
+        && (!('approachingStop' in prefs) || prefs.approachingStop is bool)
+        && (!('delayed' in prefs) || prefs.delayed is bool)
+        && (!('announcements' in prefs) || prefs.announcements is bool)
+        && (!('emergency' in prefs) || prefs.emergency is bool);
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'collegeId', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'collegeId', 'role', 'status', 'requestedRole', 'assignedBusId', 'assignedRouteId', 'assignedStopId', 'notificationPrefs', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && isValidCollegeId(data.collegeId)
+        && data.role in ['student', 'driver', 'college_admin', 'super_admin']
+        && data.status in ['active', 'pending', 'suspended']
+        && (!('requestedRole' in data) || data.requestedRole in ['student', 'driver', 'college_admin'])
+        && (!('assignedBusId' in data) || (data.assignedBusId is string && data.assignedBusId.size() <= 128))
+        && (!('assignedRouteId' in data) || (data.assignedRouteId is string && data.assignedRouteId.size() <= 128))
+        && (!('assignedStopId' in data) || (data.assignedStopId is string && data.assignedStopId.size() <= 128))
+        && (!('notificationPrefs' in data) || isValidNotificationPrefs(data.notificationPrefs))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoleRequest(data) {
+      return data.keys().hasAll(['userId', 'userEmail', 'userName', 'collegeId', 'requestedRole', 'employeeOrLicenseId', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'userEmail', 'userName', 'collegeId', 'requestedRole', 'employeeOrLicenseId', 'notes', 'status', 'reviewedBy', 'reviewedAt', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 160
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 120
+        && isValidCollegeId(data.collegeId)
+        && data.requestedRole in ['driver', 'college_admin']
+        && data.employeeOrLicenseId is string && data.employeeOrLicenseId.size() >= 2 && data.employeeOrLicenseId.size() <= 64
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 500))
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 128))
+        && (!('reviewedAt' in data) || data.reviewedAt is timestamp)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBus(data) {
+      return data.keys().hasAll(['collegeId', 'busNumber', 'capacity', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['collegeId', 'busNumber', 'registrationNumber', 'vehicleModel', 'vehicleType', 'capacity', 'driverId', 'routeId', 'status', 'createdAt', 'updatedAt'])
+        && isValidCollegeId(data.collegeId)
+        && data.busNumber is string && data.busNumber.size() >= 1 && data.busNumber.size() <= 32
+        && (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 32))
+        && (!('vehicleModel' in data) || (data.vehicleModel is string && data.vehicleModel.size() <= 80))
+        && (!('vehicleType' in data) || (data.vehicleType is string && data.vehicleType.size() <= 40))
+        && data.capacity is int && data.capacity >= 1 && data.capacity <= 120
+        && (!('driverId' in data) || (data.driverId is string && data.driverId.size() <= 128))
+        && (!('routeId' in data) || (data.routeId is string && data.routeId.size() <= 128))
+        && data.status in ['active', 'inactive', 'on_route', 'delayed', 'offline', 'maintenance']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDriver(data) {
+      return data.keys().hasAll(['collegeId', 'userId', 'name', 'employeeId', 'availability', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['collegeId', 'userId', 'name', 'phone', 'employeeId', 'assignedBusId', 'assignedRouteId', 'availability', 'createdAt', 'updatedAt'])
+        && isValidCollegeId(data.collegeId)
+        && isValidId(data.userId)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 64
+        && (!('assignedBusId' in data) || (data.assignedBusId is string && data.assignedBusId.size() <= 128))
+        && (!('assignedRouteId' in data) || (data.assignedRouteId is string && data.assignedRouteId.size() <= 128))
+        && data.availability in ['available', 'on_trip', 'off_duty']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoute(data) {
+      return data.keys().hasAll(['collegeId', 'routeName', 'startLocation', 'endLocation', 'stopIds', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['collegeId', 'routeName', 'routeCode', 'startLocation', 'endLocation', 'stopIds', 'distanceKm', 'estimatedDurationMinutes', 'status', 'createdAt', 'updatedAt'])
+        && isValidCollegeId(data.collegeId)
+        && data.routeName is string && data.routeName.size() >= 2 && data.routeName.size() <= 120
+        && (!('routeCode' in data) || (data.routeCode is string && data.routeCode.size() <= 32))
+        && data.startLocation is string && data.startLocation.size() >= 2 && data.startLocation.size() <= 120
+        && data.endLocation is string && data.endLocation.size() >= 2 && data.endLocation.size() <= 120
+        && data.stopIds is list && data.stopIds.size() <= 100
+        && (data.stopIds.size() == 0 || data.stopIds[0] is string)
+        && (!('distanceKm' in data) || data.distanceKm is number)
+        && (!('estimatedDurationMinutes' in data) || data.estimatedDurationMinutes is int)
+        && data.status in ['active', 'inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStop(data) {
+      return data.keys().hasAll(['collegeId', 'routeId', 'stopName', 'latitude', 'longitude', 'sequenceNumber', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['collegeId', 'routeId', 'stopName', 'address', 'latitude', 'longitude', 'sequenceNumber', 'expectedArrivalTime', 'geofenceRadiusMeters', 'status', 'createdAt', 'updatedAt'])
+        && isValidCollegeId(data.collegeId)
+        && isValidId(data.routeId)
+        && data.stopName is string && data.stopName.size() >= 2 && data.stopName.size() <= 120
+        && (!('address' in data) || (data.address is string && data.address.size() <= 240))
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && data.sequenceNumber is int && data.sequenceNumber >= 0 && data.sequenceNumber <= 200
+        && (!('expectedArrivalTime' in data) || (data.expectedArrivalTime is string && data.expectedArrivalTime.size() <= 20))
+        && (!('geofenceRadiusMeters' in data) || (data.geofenceRadiusMeters is int && data.geofenceRadiusMeters >= 10 && data.geofenceRadiusMeters <= 2000))
+        && data.status in ['active', 'inactive']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTrip(data) {
+      return data.keys().hasAll(['collegeId', 'busId', 'routeId', 'driverId', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['collegeId', 'busId', 'routeId', 'driverId', 'status', 'startedAt', 'endedAt', 'createdAt', 'updatedAt'])
+        && isValidCollegeId(data.collegeId)
+        && isValidId(data.busId)
+        && isValidId(data.routeId)
+        && isValidId(data.driverId)
+        && data.status in ['scheduled', 'boarding', 'in_progress', 'delayed', 'completed', 'cancelled', 'emergency']
+        && (!('startedAt' in data) || data.startedAt is timestamp)
+        && (!('endedAt' in data) || data.endedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLiveLocation(data) {
+      return data.keys().hasAll(['collegeId', 'busId', 'tripId', 'driverId', 'latitude', 'longitude', 'trackingStatus', 'updatedAt'])
+        && data.keys().hasOnly(['collegeId', 'busId', 'tripId', 'driverId', 'latitude', 'longitude', 'speed', 'heading', 'accuracy', 'trackingStatus', 'updatedAt'])
+        && isValidCollegeId(data.collegeId)
+        && isValidId(data.busId)
+        && isValidId(data.tripId)
+        && isValidId(data.driverId)
+        && data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180
+        && (!('speed' in data) || data.speed is number)
+        && (!('heading' in data) || data.heading is number)
+        && (!('accuracy' in data) || data.accuracy is number)
+        && data.trackingStatus in ['active', 'paused', 'stopped']
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['collegeId', 'title', 'message', 'category', 'authorId', 'authorName', 'createdAt'])
+        && data.keys().hasOnly(['collegeId', 'title', 'message', 'category', 'authorId', 'authorName', 'createdAt'])
+        && isValidCollegeId(data.collegeId)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 160
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.category in ['schedule', 'holiday', 'route_change', 'notice', 'emergency']
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['collegeId', 'actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['collegeId', 'actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt'])
+        && isValidCollegeId(data.collegeId)
+        && isValidId(data.actorId)
+        && data.actorRole in ['student', 'driver', 'college_admin', 'super_admin']
+        && data.action is string && data.action.size() >= 2 && data.action.size() <= 80
+        && data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 64
+        && isValidId(data.targetId)
+        && data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    // Colleges: Multi-tenant registry. Active colleges readable for registration selector.
+    match /colleges/{collegeId} {
+      allow get: if isValidCollegeId(collegeId)
+        && (existing().status == 'active' || isSuperAdmin() || isCollegeMember(collegeId));
+      allow list: if resource.data.status == 'active' || isBootstrappedSuperAdmin();
+
+      allow create: if isValidCollegeId(collegeId)
+        && isSuperAdmin()
+        && isValidCollege(incoming())
+        && incoming().id == collegeId
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidCollegeId(collegeId)
+        && isSuperAdmin()
+        && isValidCollege(incoming())
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'status', 'address', 'city', 'state', 'country', 'contactEmail', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Users: Strict PII isolation & zero self-promotion.
+    match /users/{userId} {
+      allow get: if isValidId(userId)
+        && isSignedIn()
+        && (isOwner(userId) || isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+
+      allow list: if isSignedIn()
+        && (isBootstrappedSuperAdmin() || resource.data.uid == request.auth.uid || isCollegeAdmin(resource.data.collegeId));
+
+      allow create: if isValidId(userId)
+        && isVerifiedSignedIn()
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          // Self-registration strictly as student (or bootstrapped super_admin email)
+          (isOwner(userId)
+            && incoming().email == request.auth.token.email
+            && (
+              (incoming().role == 'student' && incoming().status == 'active')
+              || (isBootstrappedSuperAdmin() && incoming().role == 'super_admin' && incoming().status == 'active')
+            )
+          )
+          || isSuperAdmin()
+        );
+
+      allow update: if isValidId(userId)
+        && isVerifiedSignedIn()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Platform Super-Admin can manage roles, college, status, and assignments
+          (isSuperAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'collegeId', 'role', 'status', 'requestedRole', 'assignedBusId', 'assignedRouteId', 'assignedStopId', 'notificationPrefs', 'updatedAt']))
+          // Tier 2: College Admin can manage students/drivers in their own college (never promote to super_admin or college_admin)
+          || (isCollegeAdmin(existing().collegeId)
+            && incoming().collegeId == existing().collegeId
+            && incoming().role in ['student', 'driver']
+            && existing().role in ['student', 'driver']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'assignedBusId', 'assignedRouteId', 'assignedStopId', 'updatedAt']))
+          // Tier 3: Profile Owner can update personal details, college choice (if student), and notification prefs (NEVER role, status, or assignments)
+          || (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'collegeId', 'requestedRole', 'notificationPrefs', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // Role Requests: Pending driver / college_admin elevation requests
+    match /roleRequests/{requestId} {
+      allow get: if isValidId(requestId)
+        && isVerifiedSignedIn()
+        && (existing().userId == request.auth.uid || isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || resource.data.userId == request.auth.uid || isCollegeAdmin(resource.data.collegeId));
+
+      allow create: if isValidId(requestId)
+        && isVerifiedSignedIn()
+        && isValidRoleRequest(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().userEmail == request.auth.token.email
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && collegeExists(incoming().collegeId);
+
+      allow update: if isValidId(requestId)
+        && isVerifiedSignedIn()
+        && isValidRoleRequest(incoming())
+        && existing().status == 'pending'
+        && incoming().userId == existing().userId
+        && incoming().userEmail == existing().userEmail
+        && incoming().collegeId == existing().collegeId
+        && incoming().requestedRole == existing().requestedRole
+        && incoming().createdAt == existing().createdAt
+        && incoming().reviewedAt == request.time
+        && incoming().reviewedBy == request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && (
+          isSuperAdmin()
+          || (isCollegeAdmin(existing().collegeId) && existing().requestedRole == 'driver')
+        );
+
+      allow delete: if false;
+    }
+
+    // Buses: Tenant-isolated fleet inventory
+    match /buses/{busId} {
+      allow get: if isValidId(busId)
+        && (isSuperAdmin() || isCollegeMember(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeMember(resource.data.collegeId));
+
+      allow create: if isValidId(busId)
+        && isVerifiedSignedIn()
+        && isValidBus(incoming())
+        && collegeExists(incoming().collegeId)
+        && (isSuperAdmin() || isCollegeAdmin(incoming().collegeId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(busId)
+        && isVerifiedSignedIn()
+        && isValidBus(incoming())
+        && incoming().collegeId == existing().collegeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          ((isSuperAdmin() || isCollegeAdmin(existing().collegeId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['busNumber', 'registrationNumber', 'vehicleModel', 'vehicleType', 'capacity', 'driverId', 'routeId', 'status', 'updatedAt']))
+          || (isCollegeDriver(existing().collegeId)
+            && existing().driverId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(busId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+    }
+
+    // Drivers: Tenant-isolated driver records
+    match /drivers/{driverId} {
+      allow get: if isValidId(driverId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId) || (isVerifiedSignedIn() && existing().userId == request.auth.uid));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || resource.data.userId == request.auth.uid || isCollegeAdmin(resource.data.collegeId));
+
+      allow create: if isValidId(driverId)
+        && isVerifiedSignedIn()
+        && isValidDriver(incoming())
+        && collegeExists(incoming().collegeId)
+        && (isSuperAdmin() || isCollegeAdmin(incoming().collegeId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(driverId)
+        && isVerifiedSignedIn()
+        && isValidDriver(incoming())
+        && incoming().collegeId == existing().collegeId
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          ((isSuperAdmin() || isCollegeAdmin(existing().collegeId))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'employeeId', 'assignedBusId', 'assignedRouteId', 'availability', 'updatedAt']))
+          || (isCollegeDriver(existing().collegeId)
+            && existing().userId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['availability', 'updatedAt']))
+        );
+
+      allow delete: if isValidId(driverId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+    }
+
+    // Routes: Tenant-isolated bus routes
+    match /routes/{routeId} {
+      allow get: if isValidId(routeId)
+        && (isSuperAdmin() || isCollegeMember(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeMember(resource.data.collegeId));
+
+      allow create: if isValidId(routeId)
+        && isVerifiedSignedIn()
+        && isValidRoute(incoming())
+        && collegeExists(incoming().collegeId)
+        && (isSuperAdmin() || isCollegeAdmin(incoming().collegeId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(routeId)
+        && isVerifiedSignedIn()
+        && isValidRoute(incoming())
+        && incoming().collegeId == existing().collegeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['routeName', 'routeCode', 'startLocation', 'endLocation', 'stopIds', 'distanceKm', 'estimatedDurationMinutes', 'status', 'updatedAt']);
+
+      allow delete: if isValidId(routeId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+    }
+
+    // Stops: Tenant-isolated pickup/drop-off points
+    match /stops/{stopId} {
+      allow get: if isValidId(stopId)
+        && (isSuperAdmin() || isCollegeMember(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeMember(resource.data.collegeId));
+
+      allow create: if isValidId(stopId)
+        && isVerifiedSignedIn()
+        && isValidStop(incoming())
+        && collegeExists(incoming().collegeId)
+        && (isSuperAdmin() || isCollegeAdmin(incoming().collegeId))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(stopId)
+        && isVerifiedSignedIn()
+        && isValidStop(incoming())
+        && incoming().collegeId == existing().collegeId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId))
+        && incoming().diff(existing()).affectedKeys().hasOnly(['routeId', 'stopName', 'address', 'latitude', 'longitude', 'sequenceNumber', 'expectedArrivalTime', 'geofenceRadiusMeters', 'status', 'updatedAt']);
+
+      allow delete: if isValidId(stopId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+    }
+
+    // Trips: Driver journeys with terminal state protection
+    match /trips/{tripId} {
+      allow get: if isValidId(tripId)
+        && (isSuperAdmin() || isCollegeMember(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeMember(resource.data.collegeId));
+
+      allow create: if isValidId(tripId)
+        && isVerifiedSignedIn()
+        && isValidTrip(incoming())
+        && collegeExists(incoming().collegeId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || isCollegeAdmin(incoming().collegeId)
+          || (isCollegeDriver(incoming().collegeId) && incoming().driverId == request.auth.uid)
+        );
+
+      allow update: if isValidId(tripId)
+        && isVerifiedSignedIn()
+        && isValidTrip(incoming())
+        && incoming().collegeId == existing().collegeId
+        && incoming().busId == existing().busId
+        && incoming().driverId == existing().driverId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || isCollegeAdmin(existing().collegeId)
+          || (isCollegeDriver(existing().collegeId)
+              && existing().driverId == request.auth.uid
+              && !(existing().status in ['completed', 'cancelled'])
+              && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'startedAt', 'endedAt', 'updatedAt']))
+        );
+
+      allow delete: if false;
+    }
+
+    // LiveLocations: Real-time GPS telemetry — strictly written by assigned active driver or admin
+    match /liveLocations/{busId} {
+      allow get: if isValidId(busId)
+        && (isSuperAdmin() || isCollegeMember(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeMember(resource.data.collegeId));
+
+      allow create, update: if isValidId(busId)
+        && isVerifiedSignedIn()
+        && isValidLiveLocation(incoming())
+        && incoming().busId == busId
+        && collegeExists(incoming().collegeId)
+        && incoming().updatedAt == request.time
+        && (
+          isSuperAdmin()
+          || isCollegeAdmin(incoming().collegeId)
+          || (isCollegeDriver(incoming().collegeId)
+              && incoming().driverId == request.auth.uid
+              && exists(/databases/$(database)/documents/trips/$(incoming().tripId))
+              && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.driverId == request.auth.uid
+              && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.busId == busId
+              && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.collegeId == incoming().collegeId
+              && get(/databases/$(database)/documents/trips/$(incoming().tripId)).data.status in ['boarding', 'in_progress', 'delayed', 'emergency'])
+        );
+
+      allow delete: if isValidId(busId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+    }
+
+    // Announcements: College-scoped official transport notices
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId)
+        && (isSuperAdmin() || isCollegeMember(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeMember(resource.data.collegeId));
+
+      allow create: if isValidId(announcementId)
+        && isVerifiedSignedIn()
+        && isValidAnnouncement(incoming())
+        && collegeExists(incoming().collegeId)
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isSuperAdmin() || isCollegeAdmin(incoming().collegeId));
+
+      allow update: if false;
+
+      allow delete: if isValidId(announcementId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+    }
+
+    // AuditLogs: Append-only immutable trail
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId)
+        && (isSuperAdmin() || isCollegeAdmin(existing().collegeId));
+
+      allow list: if isVerifiedSignedIn()
+        && (isBootstrappedSuperAdmin() || isCollegeAdmin(resource.data.collegeId));
+
+      allow create: if isValidId(logId)
+        && isVerifiedSignedIn()
+        && isValidAuditLog(incoming())
+        && incoming().actorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && (isSuperAdmin() || isCollegeAdmin(incoming().collegeId));
+
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,1371 @@
+# MASTER DEVELOPMENT PROMPT — SVCE BUS TRACKER
+## Smart College Transportation & Multi-College Bus Management Platform
+
+Act as a senior software architect, full-stack developer, Android application developer, Firebase specialist, UI/UX designer, database engineer and quality assurance engineer.
+
+I want you to build a complete, professional, real-world transportation management platform called:
+
+# SVCE BUS TRACKER
+
+**Tagline:** Every Bus. Every Route. Every Journey. Live.
+
+This is not a simple bus tracking website. It is a complete transportation ecosystem inspired by modern public transportation applications, with additional features specifically designed for engineering colleges and educational institutions.
+
+The first college to use this platform will be Sri Venkateshwara College of Engineering (SVCE), Karnataka, India.
+
+However, the architecture must support multiple colleges in the future without rebuilding the application.
+
+Your responsibility is to design and implement the actual working product, not just generate a UI prototype.
+
+---
+
+# PART 1 — PROJECT VISION
+
+Build a transportation platform that allows students to:
+
+1. Create an account and log in.
+2. Select their college.
+3. Explore all registered college buses.
+4. Search buses using bus numbers.
+5. View complete information about every bus.
+6. View assigned driver information.
+7. Explore all routes and pickup locations.
+8. View every stop along a route.
+9. Track buses using real GPS coordinates.
+10. See estimated arrival times.
+11. Check whether buses are active, delayed or offline.
+12. Receive notifications.
+13. Save their favourite buses and stops.
+14. View their assigned transportation information.
+
+The application must also provide separate interfaces for drivers, college transport administrators and platform super-administrators.
+
+The product should feel like a real commercial transportation SaaS platform.
+
+Do not build a static website with fake buttons.
+
+Every important button must perform its intended action.
+
+# PART 2 — TECHNOLOGY STACK
+
+Use the following architecture.
+
+### Website
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Lucide React icons
+- React Router
+
+### Android application
+- React Native
+- Expo
+- TypeScript
+- Expo Location
+- Expo Notifications
+
+### Backend
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Cloud Functions
+- Firebase Cloud Messaging
+- Firebase Storage
+
+### Maps
+- Google Maps Platform
+- Google Maps JavaScript API for the website
+- Google Maps SDK for Android
+- Directions and Routes APIs where appropriate
+
+### Development
+- GitHub
+- Node.js
+- npm
+- Firebase CLI
+- Expo CLI
+
+Use a monorepo structure so that the website, Android application, shared types and backend functions are maintained together.
+
+Suggested structure:
+
+```text
+svce-bus-tracker/
+│
+├── apps/
+│   ├── web/
+│   │   ├── src/
+│   │   │   ├── components/
+│   │   │   ├── pages/
+│   │   │   ├── layouts/
+│   │   │   ├── services/
+│   │   │   ├── hooks/
+│   │   │   └── styles/
+│   │   └── package.json
+│   │
+│   └── mobile/
+│       ├── app/
+│       ├── components/
+│       ├── services/
+│       ├── hooks/
+│       └── package.json
+│
+├── packages/
+│   ├── shared/
+│   ├── types/
+│   └── validation/
+│
+├── functions/
+│   └── src/
+│
+├── firebase/
+│   ├── firestore.rules
+│   ├── firestore.indexes.json
+│   └── storage.rules
+│
+├── docs/
+├── .env.example
+├── firebase.json
+└── README.md
+```
+
+You may improve the structure when technically necessary, but maintain clear separation between frontend, backend and shared code.
+
+# PART 3 — LOGIN AND AUTHENTICATION SYSTEM
+
+Authentication is mandatory.
+
+Create a professional authentication system with separate permissions.
+
+### Login page
+
+The login page must include:
+
+- SVCE BUS TRACKER logo.
+- Email address.
+- Password.
+- Show/hide password.
+- Remember me.
+- Forgot password.
+- Login button.
+- Create account link.
+- Google sign-in option where configured.
+- Loading indicator.
+- Validation messages.
+- Authentication error handling.
+
+### Registration page
+
+Allow users to register with:
+
+- Full name.
+- Email address.
+- Phone number.
+- Password.
+- Confirm password.
+- College selection.
+- User type where registration is permitted.
+
+Student registration must not automatically grant driver or administrator permissions.
+
+### User roles
+
+Create these four roles:
+
+1. Student.
+2. Driver.
+3. College administrator.
+4. Platform super-admin.
+
+Every user must have a role stored securely.
+
+Never trust a role selected by the frontend.
+
+Use Firebase Authentication for identity and secure server-side role assignment for privileged accounts.
+
+### Student login
+
+After successful login, redirect students to their student dashboard.
+
+### Driver login
+
+After successful login, redirect drivers to their driver dashboard.
+
+### College administrator login
+
+After successful login, redirect administrators to their college management dashboard.
+
+### Super-admin login
+
+The super-admin must access the platform-wide management dashboard.
+
+### Security requirements
+
+- Protect all private routes.
+- Prevent unauthorized dashboard access.
+- Use Firebase Authentication.
+- Implement password reset.
+- Handle expired sessions.
+- Implement role-based access control.
+- Use Firestore Security Rules.
+- Prevent one college from accessing another college's private data.
+- Never store passwords in Firestore.
+- Never expose Firebase Admin credentials in frontend code.
+- Never provide unrestricted administrator access through public registration.
+
+# PART 4 — STUDENT DASHBOARD
+
+Create a premium, modern student dashboard.
+
+The student home screen should contain:
+
+### Header
+
+- Application logo.
+- Welcome message.
+- Student name.
+- Notification icon.
+- Profile icon.
+- College name.
+
+### Main search system
+
+Provide a prominent search bar:
+
+"Search bus number, route, stop or destination..."
+
+Students should be able to search:
+
+- SVC-01.
+- SVC-02.
+- SVC-07.
+- Devanahalli.
+- Yelahanka.
+- College Gate.
+- Route names.
+- Pickup locations.
+
+These bus numbers are example formats only. Never represent invented buses as actual SVCE fleet records.
+
+Search should return matching buses, stops and routes.
+
+### Dashboard sections
+
+1. My assigned bus.
+2. Live buses.
+3. All college buses.
+4. Nearby pickup stops.
+5. Upcoming arrivals.
+6. Favourite routes.
+7. Recent journeys.
+8. Transport announcements.
+
+### My assigned bus
+
+Display:
+
+- Bus number.
+- Route name.
+- Driver name.
+- Driver contact information where authorized.
+- Pickup stop.
+- Expected pickup time.
+- Current bus status.
+- Live tracking shortcut.
+
+A student should only see their own assigned transportation records.
+
+### Quick actions
+
+Create functional actions for:
+
+- Track my bus.
+- Explore all buses.
+- View routes.
+- Find nearest stop.
+- Notifications.
+- Report a problem.
+
+# PART 5 — COMPLETE BUS DIRECTORY
+
+This is one of the most important modules.
+
+Build a complete searchable directory of all buses belonging to a college.
+
+The bus directory must not simply display bus numbers.
+
+Every bus must have a dedicated details page.
+
+### Bus directory page
+
+Display buses in a professional card layout.
+
+Each card should include:
+
+- Bus number.
+- Bus photograph.
+- Registration number, with appropriate access controls.
+- Route name.
+- Starting point.
+- Destination.
+- Assigned driver.
+- Bus capacity.
+- Current status.
+- Current location when available.
+- Next stop.
+- Estimated arrival.
+- View details button.
+- Track bus button.
+
+Provide filters:
+
+- All buses.
+- Active buses.
+- Inactive buses.
+- On-route buses.
+- Delayed buses.
+- Offline buses.
+- Route.
+- Bus number.
+- Pickup location.
+
+Add sorting:
+
+- Bus number.
+- Route.
+- Arrival time.
+- Current status.
+
+### Individual bus details page
+
+When a student selects a bus, open a complete information page.
+
+Create the following sections.
+
+**A. Bus identity**
+
+- Bus number.
+- Registration number.
+- Vehicle model.
+- Vehicle type.
+- Manufacturing year, if recorded.
+- Bus photograph.
+- Seating capacity.
+- Accessibility information.
+- Vehicle status.
+
+**B. Driver information**
+
+- Driver name.
+- Driver photograph, if provided.
+- Driver employee ID, with appropriate access restrictions.
+- Contact number, subject to college privacy policy.
+- Assigned bus.
+- Driver availability status.
+- Emergency contact procedure.
+
+Never expose private personal information publicly without authorization.
+
+**C. Route information**
+
+- Route name.
+- Starting location.
+- Destination.
+- Total stops.
+- Complete ordered stop list.
+- Route distance.
+- Scheduled departure time.
+- Scheduled arrival time.
+- Estimated journey duration.
+
+**D. Live journey information**
+
+- Current GPS location.
+- Last updated time.
+- Current speed.
+- Next stop.
+- Next stop arrival estimate.
+- Journey progress.
+- Route deviation status.
+- GPS connection status.
+
+**E. Journey schedule**
+
+- Morning journey.
+- Afternoon journey.
+- Evening journey, where applicable.
+- Operating days.
+- Holiday schedule.
+- Special schedule announcements.
+
+**F. Map**
+
+Display:
+
+- Bus marker.
+- Starting point.
+- Destination.
+- All route stops.
+- Planned route.
+- Actual bus position.
+- Next stop.
+
+**G. Additional details**
+
+- Last completed journey.
+- Recent service announcements.
+- Maintenance status, visible only to authorized staff.
+- Report issue option.
+
+Create a clear visual distinction between verified information, scheduled information and real-time information.
+
+# PART 6 — ROUTE MANAGEMENT
+
+Create a complete route management module.
+
+Administrators must be able to create unlimited routes for their college.
+
+Each route should contain:
+
+- Route ID.
+- Route name.
+- Route code.
+- College ID.
+- Starting location.
+- Destination.
+- Total distance.
+- Estimated duration.
+- Assigned bus.
+- Assigned driver.
+- Operating days.
+- Departure time.
+- Arrival time.
+- Route status.
+
+### Add route functionality
+
+Allow administrators to:
+
+1. Create a new route.
+2. Enter route name.
+3. Select starting point.
+4. Select destination.
+5. Add multiple stops.
+6. Arrange stops in order.
+7. Assign a bus.
+8. Assign a driver.
+9. Configure departure time.
+10. Configure schedules.
+11. Save and publish the route.
+
+### Stop management
+
+Every stop must contain:
+
+- Stop ID.
+- Stop name.
+- Address.
+- Latitude.
+- Longitude.
+- Google Maps location.
+- Stop sequence number.
+- Expected arrival time.
+- Geofence radius.
+- Active/inactive status.
+
+Allow administrators to add locations by searching Google Maps or selecting a position on the map.
+
+Support drag-and-drop stop ordering.
+
+Allow stops to be edited, deleted and reassigned.
+
+Prevent invalid route configurations.
+
+# PART 7 — LIVE GPS BUS TRACKING
+
+This is the core transportation feature.
+
+Use the driver's Android smartphone GPS initially.
+
+### Driver tracking process
+
+1. Driver logs in.
+2. Driver selects their assigned bus.
+3. Driver selects the assigned route.
+4. Driver checks the trip information.
+5. Driver presses START TRIP.
+6. Application requests location permission.
+7. Application starts authorized location tracking.
+8. GPS coordinates are transmitted to the backend.
+9. Backend validates the driver, bus and active trip.
+10. Students can see the bus location on their maps.
+
+### GPS information
+
+Store:
+
+- Bus ID.
+- College ID.
+- Trip ID.
+- Latitude.
+- Longitude.
+- Speed.
+- Heading.
+- GPS accuracy.
+- Timestamp.
+- Tracking status.
+
+Update frequency should be configurable, initially around 5–10 seconds during active journeys, subject to battery and network conditions.
+
+### Important GPS requirements
+
+- Use real GPS coordinates.
+- Never generate random moving bus positions in production.
+- Clearly identify simulated demo mode.
+- Handle weak GPS signals.
+- Handle internet disconnection.
+- Display last known location.
+- Detect stale GPS updates.
+- Avoid duplicate updates.
+- Secure driver tracking permissions.
+- Stop tracking when the trip ends.
+- Respect Android background location permission requirements.
+
+### Live map page
+
+Display:
+
+- Moving bus marker.
+- Route line.
+- All stops.
+- Next stop.
+- Current location.
+- Current speed.
+- Estimated arrival time.
+- GPS update time.
+- Journey progress.
+- Connection status.
+
+The marker should update smoothly as fresh location data arrives.
+
+### Trip status
+
+Support:
+
+- Scheduled.
+- Boarding.
+- In progress.
+- Delayed.
+- Completed.
+- Cancelled.
+- Emergency.
+
+# PART 8 — DRIVER APPLICATION
+
+Create a dedicated driver dashboard optimized for Android phones.
+
+Keep the interface simple and safe to use while the vehicle is stationary.
+
+### Driver home screen
+
+Display:
+
+- Driver name.
+- Assigned bus.
+- Assigned route.
+- Today's schedule.
+- Trip status.
+- GPS status.
+
+### Driver actions
+
+- Start trip.
+- End trip.
+- View assigned route.
+- View stops.
+- Confirm arrival at stop.
+- Report traffic.
+- Report breakdown.
+- Report delay.
+- Send emergency alert.
+
+### Driver trip screen
+
+Display:
+
+- Bus number.
+- Route name.
+- Next stop.
+- Current location.
+- Trip duration.
+- GPS connection.
+- Trip progress.
+
+### Automatic stop detection
+
+Use geofencing to detect when the bus enters a configured stop radius.
+
+When appropriate:
+
+- Record stop arrival.
+- Update journey progress.
+- Notify interested students.
+
+Allow manual confirmation as a fallback.
+
+### Driver safety
+
+- Do not encourage interaction while driving.
+- Provide voice-friendly or minimal interaction.
+- Do not expose administrative functions to drivers.
+- Require authenticated trip assignments.
+- Restrict tracking to authorized trip periods.
+
+# PART 9 — ARRIVAL TIME PREDICTION
+
+Develop a reliable estimated arrival system.
+
+Calculate estimated arrival using:
+
+- Current GPS coordinates.
+- Distance to the stop.
+- Current speed.
+- Historical journey durations.
+- Traffic data when available.
+- Route geometry.
+- Previous stop delays.
+
+Display:
+
+"Bus arriving in approximately 12 minutes."
+
+If the prediction is unreliable, show:
+
+"Arrival time unavailable."
+
+Do not show false precision.
+
+Provide scheduled arrival and live predicted arrival separately.
+
+### Delay detection
+
+If the bus is significantly behind schedule:
+
+- Mark the bus as delayed.
+- Calculate the delay.
+- Notify relevant students.
+- Notify transport administrators.
+
+# PART 10 — NOTIFICATION SYSTEM
+
+Implement Firebase Cloud Messaging.
+
+Notification types:
+
+1. Bus started.
+2. Bus approaching pickup stop.
+3. Bus arrived at stop.
+4. Bus delayed.
+5. Route changed.
+6. Bus breakdown.
+7. Bus cancelled.
+8. Emergency alert.
+9. College transport announcement.
+
+Allow students to configure their notification preferences.
+
+Use targeted notifications rather than broadcasting every GPS update to all users.
+
+# PART 11 — COLLEGE ADMINISTRATOR DASHBOARD
+
+Build a professional transport control dashboard.
+
+The administrator should have full control over their own college's transportation records.
+
+### Overview dashboard
+
+Display:
+
+- Total registered buses.
+- Active buses.
+- Offline buses.
+- Drivers.
+- Routes.
+- Total stops.
+- Active trips.
+- Delayed buses.
+- Emergency alerts.
+
+### Bus management
+
+Provide:
+
+- Add bus.
+- Edit bus.
+- Delete bus.
+- View bus details.
+- Assign driver.
+- Assign route.
+- Configure capacity.
+- Update maintenance information.
+- Change vehicle status.
+
+### Driver management
+
+Provide:
+
+- Register driver.
+- Edit driver.
+- Assign bus.
+- Assign route.
+- Set availability.
+- View trip history.
+- Disable driver account.
+
+### Route management
+
+Provide complete CRUD operations.
+
+### Stop management
+
+Provide complete CRUD operations and map-based location selection.
+
+### Trip management
+
+Administrators should be able to:
+
+- View active trips.
+- View completed trips.
+- View cancelled trips.
+- Assign a driver.
+- Assign a bus.
+- Schedule journeys.
+- Monitor trip progress.
+- Investigate delays.
+
+### Student management
+
+Allow administrators to:
+
+- View registered students.
+- Assign transport routes.
+- Assign pickup stops.
+- Update transport status.
+- Review authorized check-in records.
+
+### Announcements
+
+Allow administrators to publish:
+
+- Bus schedule changes.
+- Holiday information.
+- Route changes.
+- Transport notices.
+- Emergency announcements.
+
+### Reports
+
+Generate:
+
+- Daily bus activity reports.
+- Driver trip reports.
+- Route performance reports.
+- Delay reports.
+- Vehicle utilization reports.
+
+Provide CSV export and printable reports.
+
+# PART 12 — PLATFORM SUPER-ADMIN
+
+Build a separate platform-level control panel.
+
+This account manages the entire SaaS platform.
+
+Features:
+
+- Register colleges.
+- Approve colleges.
+- Suspend colleges.
+- Manage college administrators.
+- View platform usage.
+- View total buses.
+- View active colleges.
+- Monitor system health.
+- Configure subscription plans in a future version.
+- Manage platform-wide settings.
+
+Super-admin access must be protected and must not be available through public registration.
+
+# PART 13 — MULTI-COLLEGE SUPPORT
+
+This is a mandatory architectural requirement.
+
+The system should work for many colleges.
+
+Every organization must have a unique college ID.
+
+Example:
+
+```text
+colleges/
+    svce/
+    college_b/
+    college_c/
+
+users/
+    user_001/
+    user_002/
+
+buses/
+    bus_001/
+    bus_002/
+```
+
+Every college-owned document must include collegeId.
+
+Enforce tenant isolation through Firestore Security Rules and trusted backend authorization.
+
+Students should only discover buses belonging to their selected college.
+
+College administrators must only manage their own institution.
+
+Platform super-admins can manage the complete platform.
+
+Do not implement security through frontend filtering alone.
+
+# PART 14 — ADVANCED UNIQUE FEATURES
+
+Add the following modules in later development stages.
+
+### 1. Smart bus occupancy
+
+Display approximate occupancy:
+
+- Seats available.
+- Moderately occupied.
+- Nearly full.
+- Full.
+
+Initially allow authorized drivers to update occupancy.
+
+Later support hardware-based passenger counting.
+
+### 2. QR bus check-in
+
+Create a unique QR code for each bus or journey.
+
+Students scan when boarding.
+
+Record authorized boarding events.
+
+Prevent duplicate check-ins and unauthorized access.
+
+### 3. Smart digital bus stops
+
+Every pickup location should have a unique QR code.
+
+Scanning should open:
+
+- Stop name.
+- Upcoming buses.
+- Bus numbers.
+- Arrival predictions.
+- Routes serving the stop.
+
+### 4. Route deviation alerts
+
+Compare actual GPS movement with the assigned route.
+
+Detect unusual deviations and alert transport administrators.
+
+Account for GPS inaccuracies before generating alerts.
+
+### 5. Emergency system
+
+Create emergency reporting for drivers and administrators.
+
+Include:
+
+- Bus number.
+- Trip ID.
+- Last known location.
+- Time of alert.
+- Emergency type.
+- Alert status.
+
+### 6. Alternative bus suggestions
+
+If a bus is cancelled or delayed, suggest alternative buses that serve nearby stops.
+
+Only recommend buses with verified route and schedule information.
+
+### 7. Journey analytics
+
+Display historical journey performance.
+
+### 8. Offline functionality
+
+Allow driver applications to temporarily queue GPS updates when network connectivity is lost.
+
+Synchronize safely when connectivity returns.
+
+Clearly show when live location is unavailable.
+
+# PART 15 — USER INTERFACE AND DESIGN
+
+Create a premium, modern transportation technology design.
+
+The product should look like a professional SaaS application.
+
+### Visual identity
+
+Product name: SVCE BUS TRACKER.
+
+Design direction:
+
+- Deep navy.
+- White.
+- Soft grey.
+- Blue accent.
+- Green for live status.
+- Orange for warnings.
+- Red for emergencies.
+
+Use clean typography.
+
+Use Lucide icons.
+
+Use rounded cards, subtle shadows, clear spacing and professional charts.
+
+Avoid excessive gradients.
+
+Avoid childish illustrations.
+
+Avoid unnecessary animations.
+
+### Website navigation
+
+Student:
+
+- Home.
+- Explore Buses.
+- Live Tracking.
+- Routes.
+- Stops.
+- Notifications.
+- My Profile.
+
+Driver:
+
+- Dashboard.
+- My Bus.
+- My Route.
+- Active Trip.
+- Trip History.
+- Emergency.
+
+Administrator:
+
+- Overview.
+- Live Fleet.
+- Buses.
+- Drivers.
+- Routes.
+- Stops.
+- Students.
+- Trips.
+- Announcements.
+- Reports.
+- Settings.
+
+Super-admin:
+
+- Platform Overview.
+- Colleges.
+- Administrators.
+- Fleet Overview.
+- Platform Settings.
+
+### Responsive design
+
+The website must work on:
+
+- Desktop.
+- Laptop.
+- Tablet.
+- Mobile browsers.
+
+The Android application should have mobile-first navigation.
+
+# PART 16 — DATABASE DESIGN
+
+Create a well-structured Firestore database.
+
+Collections should include:
+
+```text
+colleges
+users
+buses
+drivers
+routes
+stops
+trips
+liveLocations
+notifications
+announcements
+studentAssignments
+studentCheckins
+emergencyAlerts
+maintenanceRecords
+favorites
+deviceTokens
+auditLogs
+```
+
+### College document
+
+```json
+{
+  "name": "Sri Venkateshwara College of Engineering",
+  "code": "SVCE",
+  "status": "active",
+  "address": "Karnataka, India",
+  "createdAt": "server timestamp"
+}
+```
+
+### Bus document
+
+```json
+{
+  "collegeId": "svce",
+  "busNumber": "SVC-07",
+  "registrationNumber": "",
+  "vehicleModel": "",
+  "capacity": 50,
+  "driverId": "",
+  "routeId": "",
+  "status": "inactive",
+  "createdAt": "server timestamp"
+}
+```
+
+### Driver document
+
+```json
+{
+  "collegeId": "svce",
+  "userId": "",
+  "name": "",
+  "phone": "",
+  "employeeId": "",
+  "assignedBusId": "",
+  "availability": "available"
+}
+```
+
+### Route document
+
+```json
+{
+  "collegeId": "svce",
+  "routeName": "Devanahalli - SVCE",
+  "startLocation": "",
+  "endLocation": "",
+  "stopIds": [],
+  "distanceKm": null,
+  "estimatedDurationMinutes": null,
+  "status": "active"
+}
+```
+
+### Live location document
+
+```json
+{
+  "collegeId": "svce",
+  "busId": "",
+  "tripId": "",
+  "latitude": null,
+  "longitude": null,
+  "speed": null,
+  "heading": null,
+  "accuracy": null,
+  "updatedAt": "server timestamp"
+}
+```
+
+Use correct Firestore types, timestamps, document references or IDs consistently.
+
+Design appropriate indexes.
+
+Create validation schemas.
+
+Do not store an unlimited GPS history in a single document.
+
+Store historical location records separately with retention policies.
+
+# PART 17 — SECURITY AND DATA PRIVACY
+
+Security is a priority.
+
+Implement:
+
+- Firebase Authentication.
+- Role-based authorization.
+- College-level data isolation.
+- Secure Firestore rules.
+- Secure Cloud Functions.
+- Input validation.
+- Protected admin operations.
+- Server-side driver and bus assignment validation.
+- Rate limiting for sensitive operations.
+- Audit logs.
+- Safe error handling.
+- Secure API key configuration.
+
+Never put secret keys in frontend code.
+
+Use restricted Google Maps API keys.
+
+Do not expose private driver details to unauthenticated users.
+
+Do not allow students to write GPS location documents.
+
+Only authorized active drivers or trusted backend services should update live bus positions.
+
+# PART 18 — TESTING
+
+Create a proper testing plan.
+
+Test:
+
+1. Student registration.
+2. Student login.
+3. Driver login.
+4. Admin login.
+5. Password reset.
+6. Role-based redirection.
+7. Unauthorized dashboard access.
+8. Bus creation.
+9. Bus editing.
+10. Bus searching.
+11. Route creation.
+12. Stop management.
+13. Driver assignment.
+14. Trip creation.
+15. GPS permissions.
+16. GPS updates.
+17. Live map updates.
+18. ETA calculations.
+19. Notifications.
+20. Multi-college data isolation.
+
+Test with Firebase Emulator Suite wherever possible.
+
+Do not mark a feature as completed merely because its interface exists.
+
+# PART 19 — DEVELOPMENT STRATEGY
+
+Build the system in stages.
+
+Do not attempt to generate all code in one uncontrolled response.
+
+## STAGE 1 — FOUNDATION AND AUTHENTICATION
+
+Build:
+
+- Project structure.
+- Website setup.
+- Android Expo project setup.
+- Firebase configuration.
+- Authentication.
+- Login page.
+- Registration page.
+- Forgot password.
+- User roles.
+- Role-based navigation.
+- Student dashboard.
+- Driver dashboard.
+- Admin dashboard.
+- Super-admin dashboard.
+- Basic database structure.
+- Firestore security rules.
+
+Deliver a functional authentication system.
+
+## STAGE 2 — COMPLETE BUS DIRECTORY
+
+Build:
+
+- Bus listing.
+- Search by bus number.
+- Search by route.
+- Search by location.
+- Bus details pages.
+- Driver information.
+- Route information.
+- Bus status.
+- Admin bus management.
+
+## STAGE 3 — ROUTES AND STOPS
+
+Build:
+
+- Route creation.
+- Stop creation.
+- Map location selection.
+- Stop ordering.
+- Bus-route assignment.
+- Driver-route assignment.
+- Schedule management.
+
+## STAGE 4 — DRIVER APPLICATION
+
+Build:
+
+- Driver login.
+- Assigned bus.
+- Assigned route.
+- Start trip.
+- End trip.
+- Trip management.
+- GPS permissions.
+
+## STAGE 5 — REAL-TIME GPS
+
+Build:
+
+- GPS capture.
+- Background location tracking where permitted.
+- Secure location uploads.
+- Live Firestore updates.
+- Live map markers.
+- Offline handling.
+- Stale location detection.
+
+## STAGE 6 — ARRIVAL PREDICTION
+
+Build:
+
+- Distance calculation.
+- Speed calculation.
+- Route-based ETA.
+- Traffic-aware ETA where available.
+- Stop arrival predictions.
+- Delay detection.
+
+## STAGE 7 — NOTIFICATIONS
+
+Build:
+
+- Push notifications.
+- Bus arrival notifications.
+- Delay notifications.
+- Emergency notifications.
+- Announcement system.
+
+## STAGE 8 — ADVANCED FEATURES
+
+Build:
+
+- QR check-in.
+- Occupancy.
+- Route deviation.
+- Journey history.
+- Analytics.
+- Alternative bus suggestions.
+
+## STAGE 9 — TESTING AND DEPLOYMENT
+
+Build:
+
+- Automated tests.
+- Security verification.
+- Performance optimization.
+- Website deployment.
+- Android APK or AAB build.
+- Documentation.
+- Production setup.
+
+# PART 20 — IMPORTANT DEVELOPMENT RULES
+
+Follow these instructions throughout development.
+
+1. Do not build only a static prototype.
+2. Do not use fake authentication.
+3. Do not use localStorage as the main database.
+4. Do not hardcode actual SVCE bus information.
+5. Do not invent driver identities.
+6. Do not pretend simulated GPS is real GPS.
+7. Do not create buttons that do nothing.
+8. Do not expose administrator permissions to students.
+9. Do not use one college's records for another college.
+10. Do not skip Firestore security rules.
+11. Do not expose secret credentials.
+12. Do not overwrite existing working code without explaining why.
+13. Keep the code modular and maintainable.
+14. Make the application responsive.
+15. Handle loading, empty and error states.
+16. Use reusable components.
+17. Validate forms.
+18. Provide useful error messages.
+19. Use real database operations.
+20. Document every setup step.
+
+If an API key, Firebase configuration, Google Maps credential or external service is missing, clearly identify the required configuration.
+
+Do not silently substitute a fake service.
+
+If a feature cannot be implemented in the current environment, explain the limitation and provide the correct implementation path.
+
+# PART 21 — REQUIRED FIRST DELIVERY
+
+Start with STAGE 1.
+
+Do not skip directly to the final application.
+
+First provide:
+
+1. Complete architecture.
+2. Final folder structure.
+3. Exact installation commands.
+4. Required dependencies.
+5. Firebase project configuration instructions.
+6. Authentication implementation.
+7. Login and registration UI.
+8. Role-based access implementation.
+9. Firestore schema.
+10. Firestore security rules.
+11. Website dashboard implementation.
+12. Android application foundation.
+13. Environment configuration.
+14. Testing instructions.
+15. Exact commands to run the project.
+
+Create actual project files in the development environment wherever supported.
+
+Do not merely print isolated code snippets when you can create the files.
+
+After Stage 1, explain what is working and what still needs configuration.
+
+Then wait for me to test it before proceeding to Stage 2.
+
+# FINAL PRODUCT EXPECTATION
+
+I want SVCE BUS TRACKER to become a complete transportation platform.
+
+A student should be able to open the application, log in, select their college, search any registered bus, open its complete profile, see its driver and route details, view all stops, understand when the bus will arrive and track its actual live location.
+
+A driver should be able to log in and share their real GPS location during an authorized journey.
+
+An administrator should be able to control the entire college transport system.
+
+A super-admin should be able to manage multiple colleges.
+
+Build it with the quality, structure and reliability expected of a real transportation technology startup.
+
+**Do not stop at a beautiful design. Build a functioning product.**
+
+Begin Stage 1 now. Explain the setup, create the actual files and verify each major feature before declaring it complete.

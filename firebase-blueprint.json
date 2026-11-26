@@ -1,0 +1,254 @@
+{
+  "entities": {
+    "College": {
+      "title": "College",
+      "description": "A tenant educational institution onboarded onto the SVCE Bus Tracker multi-college platform.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "code": { "type": "string", "minLength": 2, "maxLength": 20, "pattern": "^[A-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "address": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "contactEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "code", "status", "address", "createdBy", "createdAt", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with tenant college membership and server-controlled RBAC role.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["student", "driver", "college_admin", "super_admin"] },
+        "status": { "type": "string", "enum": ["active", "pending", "suspended"] },
+        "requestedRole": { "type": "string", "enum": ["student", "driver", "college_admin"] },
+        "assignedBusId": { "type": "string", "maxLength": 128 },
+        "assignedRouteId": { "type": "string", "maxLength": 128 },
+        "assignedStopId": { "type": "string", "maxLength": 128 },
+        "notificationPrefs": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "collegeId", "role", "status", "createdAt", "updatedAt"]
+    },
+    "RoleRequest": {
+      "title": "RoleRequest",
+      "description": "Verification request submitted by a user requesting promotion to driver or college_admin.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "userName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "requestedRole": { "type": "string", "enum": ["driver", "college_admin"] },
+        "employeeOrLicenseId": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userEmail", "userName", "collegeId", "requestedRole", "employeeOrLicenseId", "status", "createdAt"]
+    },
+    "Bus": {
+      "title": "Bus",
+      "description": "Registered college transport vehicle scoped to a collegeId.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "busNumber": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "registrationNumber": { "type": "string", "maxLength": 32 },
+        "vehicleModel": { "type": "string", "maxLength": 80 },
+        "vehicleType": { "type": "string", "maxLength": 40 },
+        "capacity": { "type": "integer" },
+        "driverId": { "type": "string", "maxLength": 128 },
+        "routeId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "inactive", "on_route", "delayed", "offline", "maintenance"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "busNumber", "capacity", "status", "createdAt", "updatedAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "College driver record linked to a verified user account.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "assignedBusId": { "type": "string", "maxLength": 128 },
+        "assignedRouteId": { "type": "string", "maxLength": 128 },
+        "availability": { "type": "string", "enum": ["available", "on_trip", "off_duty"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "userId", "name", "employeeId", "availability", "createdAt", "updatedAt"]
+    },
+    "Route": {
+      "title": "Route",
+      "description": "Configured college bus route with ordered stops.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "routeName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "routeCode": { "type": "string", "maxLength": 32 },
+        "startLocation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "endLocation": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "stopIds": { "type": "array" },
+        "distanceKm": { "type": "number" },
+        "estimatedDurationMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "routeName", "startLocation", "endLocation", "stopIds", "status", "createdAt", "updatedAt"]
+    },
+    "Stop": {
+      "title": "Stop",
+      "description": "Pickup or drop-off stop on a college route.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "routeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "stopName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 240 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "sequenceNumber": { "type": "integer" },
+        "expectedArrivalTime": { "type": "string", "maxLength": 20 },
+        "geofenceRadiusMeters": { "type": "integer" },
+        "status": { "type": "string", "enum": ["active", "inactive"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "routeId", "stopName", "latitude", "longitude", "sequenceNumber", "status", "createdAt", "updatedAt"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "Active or historical bus trip authorized for a driver.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "busId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "routeId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "driverId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["scheduled", "boarding", "in_progress", "delayed", "completed", "cancelled", "emergency"] },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "endedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "busId", "routeId", "driverId", "status", "createdAt", "updatedAt"]
+    },
+    "LiveLocation": {
+      "title": "LiveLocation",
+      "description": "Current real-time GPS telemetry snapshot for a bus during an authorized trip.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "busId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "tripId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "driverId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "speed": { "type": "number" },
+        "heading": { "type": "number" },
+        "accuracy": { "type": "number" },
+        "trackingStatus": { "type": "string", "enum": ["active", "paused", "stopped"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "busId", "tripId", "driverId", "latitude", "longitude", "trackingStatus", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official college transport notice published by an administrator.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 3, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["schedule", "holiday", "route_change", "notice", "emergency"] },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "title", "message", "category", "authorId", "authorName", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable administrative and security action log.",
+      "type": "object",
+      "properties": {
+        "collegeId": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9_\\-]+$" },
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorRole": { "type": "string", "enum": ["student", "driver", "college_admin", "super_admin"] },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collegeId", "actorId", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/colleges/{collegeId}": {
+      "schema": { "$ref": "#/entities/College" },
+      "description": "Multi-college tenant registry."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles with PII isolation and RBAC roles."
+    },
+    "/roleRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/RoleRequest" },
+      "description": "Pending driver and college_admin verification requests."
+    },
+    "/buses/{busId}": {
+      "schema": { "$ref": "#/entities/Bus" },
+      "description": "College-scoped bus fleet records."
+    },
+    "/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "College-scoped driver assignments."
+    },
+    "/routes/{routeId}": {
+      "schema": { "$ref": "#/entities/Route" },
+      "description": "College-scoped bus routes."
+    },
+    "/stops/{stopId}": {
+      "schema": { "$ref": "#/entities/Stop" },
+      "description": "Geofenced pickup and drop-off stops."
+    },
+    "/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Active and historical driver trips."
+    },
+    "/liveLocations/{busId}": {
+      "schema": { "$ref": "#/entities/LiveLocation" },
+      "description": "Real-time GPS telemetry per active bus."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "College transport announcements."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and admin audit trail."
+    }
+  }
+}
